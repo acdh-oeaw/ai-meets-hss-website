@@ -1,12 +1,18 @@
 # syntax=docker/dockerfile:1
 
-# using alpine base image to avoid `sharp` memory leaks.
+# Exact versions resolved from the `devEngines` ranges in package.json.
+ARG NODE_VERSION
+ARG PNPM_VERSION
+
+# Use musl to avoid sharp memory leaks with the glibc allocator.
 # @see https://sharp.pixelplumbing.com/install#linux-memory-allocator
+FROM node:${NODE_VERSION:?required}-alpine AS build
 
-# build
-FROM node:26-alpine AS build
+ARG PNPM_VERSION
 
-RUN npm install --global pnpm@12.23.0
+ENV PNPM_HOME=/home/node/.local/share/pnpm
+ENV PATH="$PNPM_HOME/bin:$PATH"
+RUN npm install --global "pnpm@${PNPM_VERSION:?required}"
 
 RUN mkdir /app && chown -R node:node /app
 WORKDIR /app
