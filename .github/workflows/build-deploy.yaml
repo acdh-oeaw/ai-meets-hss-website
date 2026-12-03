@@ -73,6 +73,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      # resolves the version ranges in `devEngines` to exact versions, the same way as the validate workflow.
+      - name: Install pnpm and node.js
+        id: setup
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+          install: false
+
+      - name: Get pnpm and node.js versions
+        id: versions
+        env:
+          NODE_VERSION: "${{ steps.setup.outputs.runtime-version }}"
+        run: |
+          echo "node=${NODE_VERSION#v}" >> "$GITHUB_OUTPUT"
+          echo "pnpm=$(pnpm --version)" >> "$GITHUB_OUTPUT"
+
       - name: Ensure astro build artefacts folder exists
         run: mkdir -p node_modules/.astro/assets node_modules/.astro/fonts
 
@@ -83,8 +99,9 @@ jobs:
             node_modules/.astro/assets/
             node_modules/.astro/fonts/
           key:
-            ${{ runner.os }}-astro-assets-fonts-26.x-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-astro-assets-fonts-26.x-
+            ${{ runner.os }}-astro-assets-fonts-${{ steps.versions.outputs.node }}-${{ github.run_id
+            }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-astro-assets-fonts-${{ steps.versions.outputs.node }}-
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -113,6 +130,8 @@ jobs:
           tags: "${{ steps.meta.outputs.tags }}"
           labels: "${{ steps.meta.outputs.labels }}"
           build-args: &build-args |
+            "NODE_VERSION=${{ steps.versions.outputs.node }}"
+            "PNPM_VERSION=${{ steps.versions.outputs.pnpm }}"
             "PUBLIC_APP_BASE_PATH=${{ vars.PUBLIC_APP_BASE_PATH }}"
             # not using `outputs.public_url`, because that points to cluster-internal domain
             # "PUBLIC_APP_BASE_URL=${{ needs.vars.outputs.public_url }}"
